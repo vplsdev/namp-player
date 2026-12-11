@@ -1,0 +1,66 @@
+name: Build NAMParametric
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  PROJECT_NAME: NAMParametric
+
+jobs:
+  build-macos:
+    name: Build-and-test-macOS
+    runs-on: macos-latest
+
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Unit tests and conformance vectors
+      run: ${{env.PROJECT_NAME}}/tests/run.sh
+      shell: bash
+
+    - name: Get VST3 SDK
+      run: |
+        cd iPlug2/Dependencies/IPlug
+        ./download-iplug-sdks.sh
+      shell: bash
+
+    - name: Get Prebuilt Libs
+      run: |
+        cd iPlug2/Dependencies
+        ./download-prebuilt-libs.sh
+      shell: bash
+
+    - name: Build Steinberg validator
+      run: |
+        git clone --depth=1 https://github.com/steinbergmedia/vst3sdk.git "$RUNNER_TEMP/vst3sdk"
+        cd "$RUNNER_TEMP/vst3sdk"
+        git submodule update --init --depth=1 pluginterfaces base public.sdk cmake
+        cmake -S . -B VST3_BUILD -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=ON -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF
+        cmake --build VST3_BUILD --target validator --config Release --parallel 2
+      shell: bash
+
+    - name: Build VST3 (unsigned)
+      run: |
+        cd ${{env.PROJECT_NAME}}
+        xcodebuild -project projects/${{env.PROJECT_NAME}}-macOS.xcodeproj \
+          -target VST3 -configuration Release \
+          VST3_PATH="$GITHUB_WORKSPACE/out" DSTROOT="$GITHUB_WORKSPACE/out" \
+          DEVELOPMENT_TEAM="" CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual
+      shell: bash
+
+    - name: Validate VST3 bundle
+      run: |
+        "$RUNNER_TEMP/vst3sdk/VST3_BUILD/bin/validator" "$GITHUB_WORKSPACE/out/${{env.PROJECT_NAME}}.vst3"
+      shell: bash
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{env.PROJECT_NAME}}-mac-vst3-unsigned
+        path: out/${{env.PROJECT_NAME}}.vst3

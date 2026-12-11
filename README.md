@@ -1,7 +1,7 @@
 > This repository is [NAMParametric](NAMParametric/README.md): a player for `.namp` parametric
 > captures, based on this Neural Amp Modeler plug-in by Steven Atkinson. It lives in
-> `NAMParametric/`. Outside it, only this note, `.gitignore` and the `NeuralAmpModelerCore`
-> submodule differ from upstream
+> `NAMParametric/`. Outside it, only this note, `.gitignore`, a CI workflow
+> (`.github/workflows/namparametric.yml`) and the `NeuralAmpModelerCore` submodule differ from upstream
 > [NeuralAmpModelerPlugin](https://github.com/sdatkinson/NeuralAmpModelerPlugin). The `.namp` format
 > and its Python library: [vplsdev/namp](https://github.com/vplsdev/namp).
 
