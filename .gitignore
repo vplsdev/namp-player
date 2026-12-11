@@ -13,3 +13,8 @@ mkcert*
 
 NeuralAmpModeler/*.wav
 NeuralAmpModeler/peaks/
+
+NAMParametric/*.wav
+NAMParametric/peaks/
+NAMParametric/out/
+NAMParametric/tests/build/
