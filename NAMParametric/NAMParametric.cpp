@@ -2,6 +2,7 @@
 #include <cctype>
 #include <cmath> // pow
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <utility>
@@ -96,6 +97,12 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
   GetParam(kInputCalibrationLevel)
     ->InitDouble(kInputCalibrationLevelParamName.c_str(), kDefaultInputCalibrationLevel, -60.0, 60.0, 0.1, "dBu");
   GetParam(kSlim)->InitDouble("Slim", 0.0, 0.0, 1.0, 0.01);
+  for (int i = 0; i < kMaxModelKnobs; i++)
+  {
+    const std::string name = "Model Knob " + std::to_string(i + 1);
+    GetParam(kModelKnob0 + i)->InitDouble(name.c_str(), 0.5, 0.0, 1.0, 0.001);
+    mModelKnobValues[i].store(0.5);
+  }
 
   mNoiseGateTrigger.AddListener(&mNoiseGateGain);
   mNoiseGateTrigger.AddListener(&mNoiseGateGainRight);
@@ -148,7 +155,7 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
 
     // Areas for knobs
     const auto knobsPad = 20.0f;
-    const auto knobsExtraSpaceBelowTitle = 25.0f;
+    const auto knobsExtraSpaceBelowTitle = 13.0f; // upstream 25; tighter to make room for the parametric row
     const auto singleKnobPad = -2.0f;
     const auto knobsArea = contentArea.GetFromTop(NAM_KNOB_HEIGHT)
                              .GetReducedFromLeft(knobsPad)
@@ -161,9 +168,13 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
     const auto trebleKnobArea = knobsArea.GetGridCell(0, kToneTreble, 1, numKnobs).GetPadded(-singleKnobPad);
     const auto outputKnobArea = knobsArea.GetGridCell(0, kOutputLevel, 1, numKnobs).GetPadded(-singleKnobPad);
 
-    const auto ngToggleArea =
-      noiseGateArea.GetVShifted(noiseGateArea.H()).SubRectVertical(2, 0).GetReducedFromTop(10.0f);
-    const auto eqToggleArea = midKnobArea.GetVShifted(midKnobArea.H()).SubRectVertical(2, 0).GetReducedFromTop(10.0f);
+    // Noise Gate / EQ switches, just under their knobs (upstream leaves 6 px more above and below them)
+    const auto ngToggleArea = IRECT(noiseGateArea.L, knobsArea.B + 4.0f, noiseGateArea.R, knobsArea.B + 48.0f);
+    const auto eqToggleArea = IRECT(midKnobArea.L, knobsArea.B + 4.0f, midKnobArea.R, knobsArea.B + 48.0f);
+
+    // Row for parametric (.namp) model controls: from clear of the switch labels down to just above the
+    // separator in the (stretched) background, which sits at 296/400 of its height
+    mModelKnobsArea = IRECT(knobsArea.L, ngToggleArea.B + 10.0f, knobsArea.R, b.H() * (293.0f / 400.0f));
 
     // Areas for model and cab
     const auto fileWidth = 200.0f;
@@ -188,7 +199,7 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
     auto loadModelCompletionHandler = [&](const WDL_String& fileName, const WDL_String& path) {
       if (fileName.GetLength())
       {
-        const std::string msg = _StageModel(fileName);
+        const std::string msg = _StageModel(fileName, /*applyFileDefaults=*/true);
         // TODO error messages like the cab loader.
         if (msg.size())
         {
@@ -214,9 +225,17 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
       }
     };
 
-    pGraphics->AttachBackground(BACKGROUND_FN);
-    pGraphics->AttachControl(new IBitmapControl(b, linesBitmap));
-    pGraphics->AttachControl(new IVLabelControl(titleArea, "NEURAL AMP MODELER", titleStyle));
+    // The stock 600x400 background/lines bitmaps, stretched to the taller window. Of the lines only the one
+    // under the main knob labels is kept (moved with them); the switch connectors would cut the parametric row.
+    const float linesShift = knobsExtraSpaceBelowTitle - 25.0f;
+    pGraphics->AttachControl(new ILambdaControl(
+      b, [backgroundBitmap, linesBitmap, linesShift, knobsArea](ILambdaControl* pCaller, IGraphics& g, IRECT& r) {
+        g.DrawFittedBitmap(backgroundBitmap, r);
+        g.PathClipRegion(r.GetFromTop(knobsArea.MH()));
+        g.DrawFittedBitmap(linesBitmap, r.GetVShifted(linesShift));
+        g.PathClipRegion();
+      }));
+    pGraphics->AttachControl(new IVLabelControl(titleArea, "NAM PARAMETRIC", titleStyle));
     pGraphics->AttachControl(new ISVGControl(modelIconArea, modelIconSVG));
 
 #ifdef NAM_PICK_DIRECTORY
@@ -229,7 +248,7 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
     // Getting started page listing additional resources
     const char* const getUrl = "https://www.neuralampmodeler.com/users#comp-marb84o5";
     pGraphics->AttachControl(
-      new NAMFileBrowserControl(modelArea, kMsgTagClearModel, defaultNamFileString.c_str(), "nam",
+      new NAMFileBrowserControl(modelArea, kMsgTagClearModel, defaultNamFileString.c_str(), "nam namp",
                                 loadModelCompletionHandler, style, fileSVG, crossSVG, leftArrowSVG, rightArrowSVG,
                                 fileBackgroundBitmap, globeSVG, "Get NAM Models", getUrl),
       kCtrlTagModelFileBrowser);
@@ -278,6 +297,30 @@ NAMParametric::NAMParametric(const InstanceInfo& info)
       new NAMKnobControl(trebleKnobArea, kToneTreble, "", style, knobBackgroundBitmap), -1, "EQ_KNOBS");
     pGraphics->AttachControl(new NAMKnobControl(outputKnobArea, kOutputLevel, "", style, knobBackgroundBitmap));
 
+    // Parametric model knobs: a fixed pool, laid out and labeled by _UpdateModelKnobsUI()
+    pGraphics->AttachControl(
+      new IVLabelControl(mModelKnobsArea.GetMidVPadded(20.f), "Load a .namp model for amp controls",
+                         style.WithDrawFrame(false).WithDrawShadows(false).WithValueText(
+                           style.valueText.WithSize(14.f).WithFGColor(PluginColors::HELP_TEXT))),
+      kCtrlTagModelKnobsHint);
+    for (int i = 0; i < kMaxModelKnobs; i++)
+    {
+      const auto cell = mModelKnobsArea.GetGridCell(0, i, 1, numKnobs);
+      pGraphics
+        ->AttachControl(new NAMModelLabelControl(cell, style.labelText), kCtrlTagModelLabel0 + i)
+        ->Hide(true);
+      pGraphics
+        ->AttachControl(new NAMKnobControl(cell.GetPadded(-singleKnobPad), kModelKnob0 + i, "",
+                                           style.WithShowLabel(false), knobBackgroundBitmap),
+                        kCtrlTagModelKnob0 + i)
+        ->Hide(true);
+      pGraphics
+        ->AttachControl(new NAMSwitchControl(cell, kModelKnob0 + i, "", style.WithShowLabel(false),
+                                             switchHandleBitmap, 1.0f),
+                        kCtrlTagModelSwitch0 + i)
+        ->Hide(true);
+    }
+
     // The meters
     pGraphics->AttachControl(new NAMMeterControl<1>(inputMeterArea, meterBackgroundBitmap, style), kCtrlTagInputMeter);
     pGraphics->AttachControl(
@@ -319,6 +362,14 @@ void NAMParametric::ProcessBlock(iplug::sample** inputs, iplug::sample** outputs
   const size_t numChannelsExternalIn = (size_t)NInChansConnected();
   const size_t numChannelsExternalOut = (size_t)NOutChansConnected();
   _ApplyDSPStaging();
+  if (mModel != nullptr)
+  {
+    if (ParametricModelBase* parametric = mModel->GetParametricModel())
+    {
+      for (size_t k = 0; k < parametric->NumKnobs() && (int)k < kMaxModelKnobs; k++)
+        parametric->SetKnob(k, mModelKnobValues[k].load(std::memory_order_relaxed));
+    }
+  }
 
   // The host buses have at most two channels. Offset each channel within the host block.
   std::array<sample*, kMaxNumChannelsInternal> chunkInputs{}, chunkOutputs{};
@@ -449,7 +500,9 @@ void NAMParametric::OnIdle()
 {
   mInputSender.TransmitData(*this);
   mOutputSender.TransmitData(*this);
+  _FreeRetiredDSP();
   _ApplySlimParamToLoadedNAMs();
+  _ApplyStagedModelControls();
 
   if (mNewModelLoadedInDSP)
   {
@@ -472,6 +525,7 @@ void NAMParametric::OnIdle()
         p->Hide(true);
       if (auto* p = pGraphics->GetControlWithTag(kCtrlTagSlimKnob))
         p->Hide(true);
+      _UpdateModelKnobsUI();
       pGraphics->SetAllControlsDirty();
       mModelCleared = false;
     }
@@ -517,6 +571,7 @@ int NAMParametric::UnserializeState(const IByteChunk& chunk, int startPos)
 void NAMParametric::OnUIOpen()
 {
   Plugin::OnUIOpen();
+  _ApplyStagedModelControls();
 
   WDL_String modelPath, cabPath;
   bool modelLoaded, cabLoaded;
@@ -563,7 +618,10 @@ void NAMParametric::OnParamChange(int paramIdx)
       mSlimDirty = true;
       _ApplySlimParamToLoadedNAMs();
       break;
-    default: break;
+    default:
+      if (paramIdx >= kModelKnob0 && paramIdx <= kModelKnobLast)
+        mModelKnobValues[paramIdx - kModelKnob0].store(GetParam(paramIdx)->Value(), std::memory_order_relaxed);
+      break;
   }
 }
 
@@ -591,15 +649,22 @@ bool NAMParametric::OnMessage(int msgTag, int ctrlTag, int dataSize, const void*
   {
     case kMsgTagClearModel:
     {
-      std::unique_ptr<ResamplingNAM> superseded;
-      const std::lock_guard lock(mDSPStagingMutex);
-      superseded = std::move(mStagedModel);
-      mNAMPath.Set("");
-      mShouldRemoveModel = true;
+      _FreeRetiredDSP();
+      {
+        std::unique_ptr<ResamplingNAM> superseded;
+        const std::lock_guard lock(mDSPStagingMutex);
+        superseded = std::move(mStagedModel);
+        mNAMPath.Set("");
+        mShouldRemoveModel = true;
+        mStagedModelControls.clear();
+        mModelControlsStaged = true;
+      }
+      _ApplyStagedModelControls();
       return true;
     }
     case kMsgTagClearCab:
     {
+      _FreeRetiredDSP();
       Cabinet superseded;
       const std::lock_guard lock(mDSPStagingMutex);
       superseded = std::exchange(mStagedCab, {});
@@ -637,8 +702,6 @@ bool NAMParametric::OnMessage(int msgTag, int ctrlTag, int dataSize, const void*
 
 void NAMParametric::_ApplyDSPStaging()
 {
-  std::unique_ptr<ResamplingNAM> retiredModel;
-  Cabinet retiredCab;
   bool modelChanged = false, cabChanged = false;
   {
     // The audio thread keeps using the current modules if a publisher holds the lock.
@@ -646,18 +709,18 @@ void NAMParametric::_ApplyDSPStaging()
     if (lock.owns_lock())
     {
       // A staged replacement takes precedence over an earlier clear request.
-      if (mStagedModel != nullptr || mShouldRemoveModel)
+      // Replaced modules are retired, not freed: freeing is left to the main thread (_FreeRetiredDSP()).
+      if ((mStagedModel != nullptr || mShouldRemoveModel) && mRetiredModel == nullptr)
       {
-        retiredModel = std::exchange(mModel, std::move(mStagedModel));
+        mRetiredModel = std::exchange(mModel, std::move(mStagedModel));
         mShouldRemoveModel = false;
         mNewModelLoadedInDSP = mModel != nullptr;
         mModelCleared = mModel == nullptr;
         modelChanged = true;
       }
-      if (mStagedCab.model != nullptr || mShouldRemoveCab)
+      if ((mStagedCab.model != nullptr || mShouldRemoveCab) && mRetiredCab.model == nullptr)
       {
-        std::swap(retiredCab, mCab);
-        mCab = std::exchange(mStagedCab, {});
+        mRetiredCab = std::exchange(mCab, std::exchange(mStagedCab, {}));
         mShouldRemoveCab = false;
         cabChanged = true;
       }
@@ -686,6 +749,18 @@ void NAMParametric::_FallbackDSP(iplug::sample** inputs, iplug::sample** outputs
   for (auto c = 0; c < numChannels; c++)
     for (auto s = 0; s < numFrames; s++)
       outputs[c][s] = inputs[c][s];
+}
+
+void NAMParametric::_FreeRetiredDSP()
+{
+  std::unique_ptr<ResamplingNAM> model;
+  Cabinet cab;
+  {
+    const std::lock_guard lock(mDSPStagingMutex);
+    model = std::move(mRetiredModel);
+    cab = std::exchange(mRetiredCab, {});
+  }
+  // model and cab are freed here, outside the lock.
 }
 
 void NAMParametric::Cabinet::Reset(double sampleRate)
@@ -777,12 +852,14 @@ void NAMParametric::_ApplySlimParamToLoadedNAMs()
   mDSPGainsAndTimingDirty = true;
 }
 
-std::string NAMParametric::_StageModel(const WDL_String& modelPath)
+std::string NAMParametric::_StageModel(const WDL_String& modelPath, const bool applyFileDefaults)
 {
+  _FreeRetiredDSP();
   try
   {
     auto dspPath = std::filesystem::u8path(modelPath.Get());
     std::unique_ptr<nam::DSP> model = nam::get_dsp(dspPath);
+    model = _WrapParametricModel(std::move(model), dspPath, applyFileDefaults);
 
     // Support mono-input models with mono or stereo output.
     if (model->NumInputChannels() != 1)
@@ -797,10 +874,16 @@ std::string NAMParametric::_StageModel(const WDL_String& modelPath)
 
     const double sampleRate = mDSPStagingSampleRate.load();
     auto staged = std::make_unique<ResamplingNAM>(std::move(model), sampleRate);
+    ParametricModelBase* parametric = staged->GetParametricModel();
+    std::vector<ParametricKnob> controls = parametric ? parametric->GetKnobs() : std::vector<ParametricKnob>();
     auto* slimmable = staged->GetSlimmableModel();
     const double slim = GetParam(kSlim)->Value();
     if (slimmable != nullptr)
       slimmable->SetSlimmableSize(slim);
+    // A user's load starts the model's controls at the file's defaults; a restored session keeps
+    // the values it just set. Set before the model is published, so its first block plays them.
+    if (applyFileDefaults)
+      _SetModelKnobsToDefaults(controls);
 
     {
       const std::lock_guard lock(mDSPStagingMutex);
@@ -812,10 +895,16 @@ std::string NAMParametric::_StageModel(const WDL_String& modelPath)
         slimmable->SetSlimmableSize(currentSlim);
       mNAMPath = modelPath;
       std::swap(mStagedModel, staged);
+      // The UI and the parameters' names, display and defaults follow on the main thread (this can
+      // run on a host's state thread): _ApplyStagedModelControls(), from OnIdle() or right below.
+      mStagedModelControls = std::move(controls);
+      mModelControlsStaged = true;
     }
+    if (applyFileDefaults) // a user's load: already on the main thread
+      _ApplyStagedModelControls();
     SendControlMsgFromDelegate(kCtrlTagModelFileBrowser, kMsgTagLoadedModel, modelPath.GetLength(), modelPath.Get());
   }
-  catch (const std::runtime_error& e)
+  catch (const std::exception& e) // also JSON errors from a malformed .namp, which aren't runtime_errors
   {
     SendControlMsgFromDelegate(kCtrlTagModelFileBrowser, kMsgTagLoadFailed);
     std::cerr << "Failed to read DSP module" << std::endl;
@@ -825,8 +914,36 @@ std::string NAMParametric::_StageModel(const WDL_String& modelPath)
   return "";
 }
 
+std::unique_ptr<nam::DSP> NAMParametric::_WrapParametricModel(std::unique_ptr<nam::DSP> model,
+                                                              const std::filesystem::path& path,
+                                                              const bool applyFileDefaults)
+{
+  auto checkControlCount = [](size_t count) {
+    if ((int)count > kMaxModelKnobs)
+      throw std::runtime_error("Model has " + std::to_string(count) + " controls; at most "
+                               + std::to_string(kMaxModelKnobs) + " are supported");
+  };
+  std::ifstream file(path);
+  const nlohmann::json doc = nlohmann::json::parse(file, nullptr, /*allow_exceptions=*/false);
+  if (doc.is_discarded() || !namp::Model::IsParametric(doc))
+    return model; // a plain .nam
+  // .namp: a mono A2 network plus a knob network; control moves recompute its weights. The reader
+  // throws with a message for the user if the file is invalid or newer than it implements.
+  namp::Model conditioner(doc);
+  checkControlCount(conditioner.Controls().size());
+  // Files with switches/selectors need a second network instance to crossfade between positions
+  std::unique_ptr<nam::DSP> standby = conditioner.HasDiscreteControls() ? nam::get_dsp(doc) : nullptr;
+  auto baked = std::make_unique<BakedParametricNAM>(std::move(model), std::move(conditioner), std::move(standby));
+  // The model starts at the file's defaults; a restored session continues from its saved values.
+  if (!applyFileDefaults)
+    for (size_t k = 0; k < baked->NumKnobs(); k++)
+      baked->SetKnob(k, mModelKnobValues[k].load(std::memory_order_relaxed));
+  return baked;
+}
+
 std::string NAMParametric::_StageCab(const WDL_String& cabPath)
 {
+  _FreeRetiredDSP();
   try
   {
     // Finish loading before publishing the model, so a failed load preserves the current cab and path.
@@ -914,10 +1031,235 @@ void NAMParametric::_ProcessOutput(iplug::sample** inputs, iplug::sample** outpu
     }
 }
 
+// Labels without the first word, if every control shares it ("Amp Gain I", "Amp Bass" -> "Gain I", "Bass")
+static std::vector<std::string> _ShortNames(std::vector<std::string> names)
+{
+  const size_t cut = names.size() < 2 ? std::string::npos : names[0].find(' ');
+  if (cut == std::string::npos)
+    return names;
+  const std::string prefix = names[0].substr(0, cut + 1);
+  for (const auto& n : names)
+    if (n.size() <= prefix.size() || n.compare(0, prefix.size(), prefix) != 0)
+      return names;
+  for (auto& n : names)
+    n.erase(0, prefix.size());
+  return names;
+}
+
+void NAMParametric::_ApplyStagedModelControls()
+{
+  {
+    const std::lock_guard lock(mDSPStagingMutex);
+    if (!mModelControlsStaged)
+      return;
+    mModelControls = mStagedModelControls;
+    mModelControlsStaged = false;
+  }
+  _UpdateModelParamInfo();
+  _UpdateModelKnobsUI();
+}
+
+void NAMParametric::_SetModelKnobsToDefaults(const std::vector<ParametricKnob>& controls)
+{
+  const std::vector<double> defaults = SlotDefaults(controls, kMaxModelKnobs);
+  for (int i = 0; i < kMaxModelKnobs; i++)
+  {
+    const int idx = kModelKnob0 + i;
+    const double value = defaults[i];
+    GetParam(idx)->SetDefault(value);
+    mModelKnobValues[i].store(value, std::memory_order_relaxed);
+    BeginInformHostOfParamChangeFromUI(idx);
+    SendParameterValueFromUI(idx, value);
+    EndInformHostOfParamChangeFromUI(idx);
+    SendParameterValueFromDelegate(idx, value, true);
+  }
+}
+
+void NAMParametric::_UpdateModelParamInfo()
+{
+  const std::vector<double> defaults = SlotDefaults(mModelControls, kMaxModelKnobs);
+  for (int i = 0; i < kMaxModelKnobs; i++)
+  {
+    IParam* p = GetParam(kModelKnob0 + i);
+    const bool used = i < (int)mModelControls.size();
+    const int positions = used ? mModelControls[i].positions : 0;
+    const std::vector<std::string> labels = used ? mModelControls[i].labels : std::vector<std::string>();
+    if (positions >= 2 && (int)labels.size() == positions)
+      p->SetDisplayFunc([positions, labels](double v, WDL_String& s) {
+        s.Set(labels[std::clamp((int)std::lround(v * (positions - 1)), 0, positions - 1)].c_str());
+      });
+    else if (positions == 2)
+      p->SetDisplayFunc([](double v, WDL_String& s) { s.Set(v >= 0.5 ? "On" : "Off"); });
+    else if (positions > 2)
+      p->SetDisplayFunc(
+        [positions](double v, WDL_String& s) { s.SetFormatted(16, "%d", (int)std::lround(v * (positions - 1)) + 1); });
+    else
+      p->SetDisplayFunc(
+        [](double v, WDL_String& s) { s.SetFormatted(16, "%.1f", v * 10.0); }); // 0-10, like a faceplate
+    // Default: the file's (reset-to-default in the UI and host). SetDefault() also sets the value,
+    // so the current value is put back; the audio thread reads mModelKnobValues, not the IParam.
+    const double value = p->Value();
+    p->SetDefault(defaults[i]);
+    p->Set(value);
+#ifdef VST3_API
+    // What the host lists (automation, generic UI): the control's own name, not "Model Knob N"
+    // full name (e.g. "Amp Bass"): the short UI label would collide with the player's own Bass/Input/...
+    std::string title = used ? mModelControls[i].name : "Model Knob " + std::to_string(i + 1);
+    for (int j = 0; j < kModelKnob0; j++)
+      if (title == GetParam(j)->GetName())
+        title += " (model)";
+    if (auto* vp = parameters.getParameter(kModelKnob0 + i))
+    {
+      Steinberg::UString(vp->getInfo().title, 128).assign(title.c_str());
+      vp->getInfo().defaultNormalizedValue = p->GetDefault(true);
+    }
+#endif
+  }
+#ifdef VST3_API
+  if (componentHandler)
+    componentHandler->restartComponent(Steinberg::Vst::kParamTitlesChanged); // titles and defaults
+#endif
+}
+
+// Fit labels in cells `width` wide and `height` tall: one font size for the whole row, the largest from `text`'s
+// size down to minSize at which every label fits on one line or, if two lines fit the height, wrapped at a space.
+// Whatever still does not fit at minSize is ellipsized. Returns the size and each label's lines.
+static float _FitLabels(const IGraphics& g, const IText& text, float minSize, const std::vector<std::string>& labels,
+                        float width, float height, std::vector<std::vector<std::string>>& lines)
+{
+  auto measure = [&](float size, const std::string& str) {
+    IRECT r;
+    g.MeasureText(text.WithSize(size), str.c_str(), r);
+    return r.W();
+  };
+  auto lineHeight = [](float size) { return std::ceil(1.15f * size); };
+  // Best two-line split: the space that makes the wider line narrowest
+  auto split = [&](float size, const std::string& str) {
+    std::vector<std::string> best;
+    float bestWidth = 0.f;
+    for (size_t pos = str.find(' '); pos != std::string::npos; pos = str.find(' ', pos + 1))
+    {
+      std::vector<std::string> two{str.substr(0, pos), str.substr(pos + 1)};
+      const float w = std::max(measure(size, two[0]), measure(size, two[1]));
+      if (best.empty() || w < bestWidth)
+      {
+        best = two;
+        bestWidth = w;
+      }
+    }
+    return best;
+  };
+  auto ellipsize = [&](float size, std::string str) {
+    if (measure(size, str) <= width)
+      return str;
+    while (!str.empty() && measure(size, str + "\u2026") > width)
+    {
+      str.pop_back();
+      while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80) // whole UTF-8 characters
+        str.pop_back();
+    }
+    return str + "\u2026";
+  };
+  auto fit = [&](float size, bool force) {
+    lines.clear();
+    const bool twoLines = 2.f * lineHeight(size) <= height;
+    for (const auto& label : labels)
+    {
+      if (measure(size, label) <= width)
+      {
+        lines.push_back({label});
+        continue;
+      }
+      auto two = twoLines ? split(size, label) : std::vector<std::string>{};
+      if (!two.empty() && measure(size, two[0]) <= width && measure(size, two[1]) <= width)
+      {
+        lines.push_back(two);
+        continue;
+      }
+      if (!force)
+        return false;
+      if (two.empty())
+        lines.push_back({ellipsize(size, label)});
+      else
+        lines.push_back({ellipsize(size, two[0]), ellipsize(size, two[1])});
+    }
+    return true;
+  };
+  for (float size = text.mSize; size > minSize; size -= 0.5f)
+    if (fit(size, false))
+      return size;
+  fit(minSize, true);
+  return minSize;
+}
+
+void NAMParametric::_UpdateModelKnobsUI()
+{
+  IGraphics* pGraphics = GetUI();
+  if (pGraphics == nullptr)
+    return;
+  const int count = std::min((int)mModelControls.size(), kMaxModelKnobs);
+  std::vector<std::string> names;
+  for (int i = 0; i < count; i++)
+    names.push_back(mModelControls[i].name);
+  const auto shortNames = _ShortNames(names);
+
+  // Same cells as the main row while they fit; narrower (and smaller knobs) for up to 12 controls
+  const IRECT& area = mModelKnobsArea;
+  const float cellWidth = area.W() / (float)std::max(numKnobs, count);
+  const float left = area.MW() - 0.5f * cellWidth * (float)count;
+
+  // Labels on top, two lines' worth of space
+  const float labelHeight = 28.0f;
+  const float labelMinSize = 11.0f;
+  std::vector<std::vector<std::string>> labelLines;
+  const float labelSize =
+    _FitLabels(*pGraphics, style.labelText, labelMinSize, shortNames, cellWidth - 6.0f, labelHeight, labelLines);
+
+  // Knobs without their label, so the widget (and the value under it) match the main row's knobs exactly:
+  // their control is 2 px larger than the cell on every side, minus the label row.
+  IRECT measured;
+  pGraphics->MeasureText(style.labelText, "Input", measured);
+  const float knobHeight = NAM_KNOB_HEIGHT + 4.0f - measured.H();
+  pGraphics->MeasureText(style.valueText, "0.0", measured);
+  const float knobCentreY = area.B - measured.H() - 0.5f * (knobHeight - measured.H());
+  const float switchWidth = std::min(0.5f * (area.W() / (float)numKnobs + 4.0f), cellWidth - 8.0f); // as Noise Gate
+  const float switchHeight = 18.0f; // the handle bitmap
+  for (int i = 0; i < kMaxModelKnobs; i++)
+  {
+    auto* label = pGraphics->GetControlWithTag(kCtrlTagModelLabel0 + i);
+    auto* knob = pGraphics->GetControlWithTag(kCtrlTagModelKnob0 + i);
+    auto* sw = pGraphics->GetControlWithTag(kCtrlTagModelSwitch0 + i);
+    if (label == nullptr || knob == nullptr || sw == nullptr)
+      continue;
+    const bool used = i < count;
+    const bool isSwitch = used && mModelControls[i].positions == 2;
+    if (used)
+    {
+      const float l = left + i * cellWidth, r = l + cellWidth, mx = 0.5f * (l + r);
+      const IRECT labelRect(l, area.T, r, area.T + labelHeight);
+      label->SetTargetAndDrawRECTs(labelRect);
+      if (auto* modelLabel = dynamic_cast<NAMModelLabelControl*>(label))
+        modelLabel->SetLines(labelLines[i], labelSize, std::ceil(1.15f * labelSize));
+      if (isSwitch) // a slide switch where the knob would be, no value
+        sw->SetTargetAndDrawRECTs(IRECT(mx - 0.5f * switchWidth, knobCentreY - 0.5f * switchHeight,
+                                        mx + 0.5f * switchWidth, knobCentreY + 0.5f * switchHeight));
+      else
+        knob->SetTargetAndDrawRECTs(IRECT(l - 2.0f, area.B - knobHeight, r + 2.0f, area.B));
+    }
+    label->Hide(!used);
+    knob->Hide(!used || isSwitch);
+    sw->Hide(!isSwitch);
+  }
+  if (auto* hint = pGraphics->GetControlWithTag(kCtrlTagModelKnobsHint))
+    hint->Hide(count > 0);
+  pGraphics->SetAllControlsDirty();
+}
+
 void NAMParametric::_UpdateControlsFromModel()
 {
   if (auto* pGraphics = GetUI())
   {
+    _UpdateModelKnobsUI();
     ModelInfo modelInfo;
     bool slimmable, hasLoudness;
     {

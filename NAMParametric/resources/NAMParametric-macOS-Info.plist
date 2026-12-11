@@ -7,11 +7,11 @@
 	<key>CFBundleExecutable</key>
 	<string>NAMParametric</string>
 	<key>CFBundleGetInfoString</key>
-	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson</string>
+	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson, 2026 vplsdev</string>
 	<key>CFBundleIconFile</key>
 	<string>NAMParametric.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.NAMP.app.NAMParametric</string>
+	<string>com.vplsdev.app.NAMParametric</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

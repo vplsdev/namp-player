@@ -1226,7 +1226,7 @@
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric.AUv3Framework;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric.AUv3Framework;
 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1285,7 +1285,7 @@
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric.AUv3Framework;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric.AUv3Framework;
 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1341,7 +1341,7 @@
 				);
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric;
 				PRODUCT_NAME = NAMParametric;
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1391,7 +1391,7 @@
 					"@executable_path/Frameworks",
 				);
 				MTL_ENABLE_DEBUG_INFO = NO;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric;
 				PRODUCT_NAME = NAMParametric;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1445,7 +1445,7 @@
 				);
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric.AUv3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric.AUv3;
 				PRODUCT_NAME = NAMParametricAppExtension;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1494,7 +1494,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MTL_ENABLE_DEBUG_INFO = NO;
-				PRODUCT_BUNDLE_IDENTIFIER = com.NAMP.NAMParametric.AUv3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vplsdev.NAMParametric.AUv3;
 				PRODUCT_NAME = NAMParametricAppExtension;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;

@@ -1,1 +1,1 @@
-For known issues, see https://github.com/sdatkinson/NAMParametricPlugin/issues.
+For known issues, see https://github.com/vplsdev/namp-player/issues.

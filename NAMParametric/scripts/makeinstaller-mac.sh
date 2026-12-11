@@ -27,7 +27,7 @@ if [ "$VERSION" == "" ]; then
 fi
 
 PRODUCT_NAME=NAMParametric
-PKG_ID_PREFIX="${INSTALLER_PKG_ID_PREFIX:-com.NAMP}"
+PKG_ID_PREFIX="${INSTALLER_PKG_ID_PREFIX:-com.vplsdev}"
 
 # locations
 PRODUCTS="build-mac"

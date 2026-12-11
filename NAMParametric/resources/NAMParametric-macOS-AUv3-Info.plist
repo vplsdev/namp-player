@@ -7,9 +7,9 @@
 	<key>CFBundleExecutable</key>
 	<string>NAMParametric</string>
 	<key>CFBundleGetInfoString</key>
-	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson</string>
+	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson, 2026 vplsdev</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.NAMP.app.NAMParametric.AUv3</string>
+	<string>com.vplsdev.app.NAMParametric.AUv3</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -27,7 +27,7 @@
 		<key>NSExtensionAttributes</key>
 		<dict>
 			<key>AudioComponentBundle</key>
-			<string>com.NAMP.app.NAMParametric.AUv3Framework</string>
+			<string>com.vplsdev.app.NAMParametric.AUv3Framework</string>
 			<key>AudioComponents</key>
 			<array>
 				<dict>
@@ -36,7 +36,7 @@
 					<key>manufacturer</key>
 					<string>Nmpz</string>
 					<key>name</key>
-					<string>NAMP: NAMParametric</string>
+					<string>vplsdev: NAMParametric</string>
 					<key>sandboxSafe</key>
 					<true/>
 					<key>subtype</key>

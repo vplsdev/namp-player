@@ -239,8 +239,8 @@ BEGIN
             VALUE "FileDescription", "NAMParametric"
             VALUE "InternalName", "NAMParametric"
             VALUE "ProductName", "NAMParametric"
-            VALUE "CompanyName", "NAMP"
-            VALUE "LegalCopyright", "Copyright 2020 Acme Inc"
+            VALUE "CompanyName", "vplsdev"
+            VALUE "LegalCopyright", "Copyright 2022 Steven Atkinson, 2026 vplsdev"
             VALUE "LegalTrademarks", "VST is a trademark of Steinberg Media Technologies GmbH, Audio Unit is a trademark of Apple, Inc."
         END
     END

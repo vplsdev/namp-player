@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>NAMParametricAU</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.NAMP.app.NAMParametric.AUv3Framework</string>
+	<string>com.vplsdev.app.NAMParametric.AUv3Framework</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

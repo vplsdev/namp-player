@@ -12,7 +12,7 @@
 			<key>manufacturer</key>
 			<string>Nmpz</string>
 			<key>name</key>
-			<string>NAMP: NAMParametric</string>
+			<string>vplsdev: NAMParametric</string>
 			<key>sandboxSafe</key>
 			<true/>
 			<key>subtype</key>
@@ -30,9 +30,9 @@
 	<key>CFBundleExecutable</key>
 	<string>NAMParametric</string>
 	<key>CFBundleGetInfoString</key>
-	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson</string>
+	<string>NAMParametric v0.8.2 Copyright 2022 Steven Atkinson, 2026 vplsdev</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.NAMP.audiounit.NAMParametric</string>
+	<string>com.vplsdev.audiounit.NAMParametric</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

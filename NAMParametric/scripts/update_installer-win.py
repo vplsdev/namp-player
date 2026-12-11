@@ -46,22 +46,22 @@ def main():
         "AppName": display_name,
         "AppContact": env_or_default(
             "INSTALLER_APP_CONTACT",
-            "neuralampmodeler@gmail.com",
+            "https://github.com/vplsdev/namp-player/issues",
         ),
         "AppCopyright": env_or_default(
             "INSTALLER_APP_COPYRIGHT",
-            "Copyright (C) 2022 Steven Atkinson",
+            "Copyright (C) 2022 Steven Atkinson, 2026 vplsdev",
         ),
         "AppPublisher": env_or_default(
-            "INSTALLER_APP_PUBLISHER", "Steven Atkinson"
+            "INSTALLER_APP_PUBLISHER", "vplsdev"
         ),
         "AppPublisherURL": env_or_default(
             "INSTALLER_APP_PUBLISHER_URL",
-            "https://www.neuralampmodeler.com/",
+            "https://github.com/vplsdev/namp-player",
         ),
         "AppSupportURL": env_or_default(
             "INSTALLER_APP_SUPPORT_URL",
-            "https://www.neuralampmodeler.com/",
+            "https://github.com/vplsdev/namp-player/issues",
         ),
         "AppVersion": config["FULL_VER_STR"],
         "VersionInfoVersion": config["FULL_VER_STR"],

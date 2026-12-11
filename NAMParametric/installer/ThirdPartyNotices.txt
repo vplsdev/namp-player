@@ -10,7 +10,7 @@ source-code locations where appropriate, and add notices for any additional
 dependencies they ship.
 
 
-NAMParametricPlugin
+NeuralAmpModelerPlugin
 ----------------------
 
 MIT License

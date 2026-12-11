@@ -285,6 +285,16 @@ int NAMParametric::_UnserializeStateWithKnownVersion(const iplug::IByteChunk& ch
   if (version >= _Version(0, 7, 14))
   {
     pos = _GetConfigFrom_0_7_14(chunk, pos, config);
+    // 0.8.0+ also serializes the .namp model knobs after the 0.7.14 params
+    if (version >= _Version(0, 8, 0))
+    {
+      for (int i = 0; i < kMaxModelKnobs && pos >= 0 && pos + (int)sizeof(double) <= chunk.Size(); i++)
+      {
+        double v = 0.5;
+        pos = chunk.Get(&v, pos);
+        config["Model Knob " + std::to_string(i + 1)] = v;
+      }
+    }
   }
   else if (version >= _Version(0, 7, 12))
   {

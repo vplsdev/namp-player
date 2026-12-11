@@ -132,7 +132,9 @@ public:
 class NAMSwitchControl : public IVSlideSwitchControl, public IBitmapBase
 {
 public:
-  NAMSwitchControl(const IRECT& bounds, int paramIdx, const char* label, const IVStyle& style, IBitmap bitmap)
+  // widgetFrac 1 makes the bounds the track itself (used for the parametric row)
+  NAMSwitchControl(const IRECT& bounds, int paramIdx, const char* label, const IVStyle& style, IBitmap bitmap,
+                   float widgetFrac = 0.5f)
   : IVSlideSwitchControl(bounds, paramIdx, label,
                          style.WithRoundness(0.666f)
                            .WithShowValue(false)
@@ -141,7 +143,7 @@ public:
                            .WithDrawShadows(false)
                            .WithColor(kFR, COLOR_BLACK)
                            .WithFrameThickness(0.5f)
-                           .WithWidgetFrac(0.5f)
+                           .WithWidgetFrac(widgetFrac)
                            .WithLabelOrientation(EOrientation::South))
   , IBitmapBase(bitmap)
   {
@@ -213,6 +215,41 @@ public:
 
     g.DrawBitmap(mBitmap, r, 0, 0, nullptr);
   }
+};
+
+// Label of a parametric (.namp) control: one or two centred lines, fitted by NAMParametric::_UpdateModelKnobsUI()
+class NAMModelLabelControl : public IControl
+{
+public:
+  NAMModelLabelControl(const IRECT& bounds, const IText& text)
+  : IControl(bounds)
+  , mText(text)
+  {
+    mIgnoreMouse = true;
+  }
+
+  void SetLines(const std::vector<std::string>& lines, float size, float lineHeight)
+  {
+    mLines = lines;
+    mText = mText.WithSize(size);
+    mLineHeight = lineHeight;
+    SetDirty(false);
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    const float top = mRECT.MH() - 0.5f * mLineHeight * (float)mLines.size();
+    for (size_t i = 0; i < mLines.size(); i++)
+    {
+      const float y = top + mLineHeight * (float)i;
+      g.DrawText(mText, mLines[i].c_str(), IRECT(mRECT.L, y, mRECT.R, y + mLineHeight));
+    }
+  }
+
+private:
+  IText mText;
+  std::vector<std::string> mLines;
+  float mLineHeight = 0.f;
 };
 
 class NAMFileNameControl : public IVButtonControl
@@ -300,14 +337,21 @@ public:
 
   void SetupMenu()
   {
-    if (std::strcmp(mExtension.Get(), "wav nam") != 0)
+    if (std::strchr(mExtension.Get(), ' ') == nullptr)
     {
       IDirBrowseControlBase::SetupMenu();
       return;
     }
 
-    // This iPlug2 version scans only one extension. Populate the cab's flat directory menu locally so the file
-    // picker, popup menu, and previous/next buttons all see both supported formats.
+    // This iPlug2 version scans only one extension. For space-separated lists ("wav nam", "nam namp"),
+    // populate the flat directory menu locally so the file picker, popup menu, and previous/next buttons
+    // all see every supported format.
+    std::vector<std::string> allowedExtensions;
+    {
+      std::istringstream exts(mExtension.Get());
+      for (std::string e; exts >> e;)
+        allowedExtensions.push_back("." + e);
+    }
     mFiles.Empty(true);
     mItems.Empty(false);
     mMainMenu.Clear();
@@ -326,7 +370,7 @@ public:
         std::transform(extension.begin(), extension.end(), extension.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (name.empty() || name[0] == '.' || !entry->is_regular_file(fileError)
-            || (extension != ".wav" && extension != ".nam"))
+            || std::find(allowedExtensions.begin(), allowedExtensions.end(), extension) == allowedExtensions.end())
           continue;
         const auto label = path.stem().u8string();
         auto* item = new IPopupMenu::Item(
@@ -1021,14 +1065,16 @@ private:
 
       buildInfoStr.SetFormatted(100, "Version %s %s %s", verStr.Get(), PLUG()->GetArchStr(), PLUG()->GetAPIStr());
 
-      AddChildControl(new IURLControl(GetRECT().SubRectVertical(5, 0), "NEURAL AMP MODELER",
+      AddChildControl(new IURLControl(GetRECT().SubRectVertical(5, 0), "NAM PARAMETRIC", PLUG_URL_STR, mText,
+                                      COLOR_TRANSPARENT, PluginColors::HELP_TEXT_MO, PluginColors::HELP_TEXT_CLICKED));
+      AddChildControl(new IURLControl(GetRECT().SubRectVertical(5, 1),
+                                      "Based on Neural Amp Modeler by Steven Atkinson",
                                       "https://www.neuralampmodeler.com", mText, COLOR_TRANSPARENT,
                                       PluginColors::HELP_TEXT_MO, PluginColors::HELP_TEXT_CLICKED));
-      AddChildControl(new IVLabelControl(GetRECT().SubRectVertical(5, 1), "By Steven Atkinson", mStyle));
       AddChildControl(new IVLabelControl(GetRECT().SubRectVertical(5, 2), buildInfoStr.Get(), mStyle));
       AddChildControl(new IURLControl(GetRECT().SubRectVertical(5, 3),
                                       "Plug-in development: Steve Atkinson, Oli Larkin, ... ",
-                                      "https://github.com/sdatkinson/NAMParametricPlugin/graphs/contributors", mText,
+                                      "https://github.com/sdatkinson/NeuralAmpModelerPlugin/graphs/contributors", mText,
                                       COLOR_TRANSPARENT, PluginColors::HELP_TEXT_MO, PluginColors::HELP_TEXT_CLICKED));
       AddChildControl(new ThirdPartyNoticesControl(GetRECT().SubRectVertical(5, 4), mText));
     };

@@ -1,15 +1,15 @@
 #define PLUG_NAME "NAMParametric"
-#define PLUG_MFR "NAMP"
+#define PLUG_MFR "vplsdev"
 #define PLUG_VERSION_HEX 0x00000802
 #define PLUG_VERSION_STR "0.8.2"
 #define PLUG_UNIQUE_ID 'jgnm'
 #define PLUG_MFR_ID 'Nmpz'
-#define PLUG_URL_STR "https://github.com/sdatkinson/NAMParametricPlugin"
-#define PLUG_EMAIL_STR "spam@me.com"
-#define PLUG_COPYRIGHT_STR "Copyright 2022 Steven Atkinson"
+#define PLUG_URL_STR "https://github.com/vplsdev/namp-player"
+#define PLUG_EMAIL_STR ""
+#define PLUG_COPYRIGHT_STR "Copyright 2022 Steven Atkinson, 2026 vplsdev"
 #define PLUG_CLASS_NAME NAMParametric
 #define BUNDLE_NAME "NAMParametric"
-#define BUNDLE_MFR "NAMP"
+#define BUNDLE_MFR "vplsdev"
 #define BUNDLE_DOMAIN "com"
 
 #define SHARED_RESOURCES_SUBPATH "NAMParametric"
@@ -28,7 +28,7 @@
 #define PLUG_DOES_STATE_CHUNKS 0
 #define PLUG_HAS_UI 1
 #define PLUG_WIDTH 600
-#define PLUG_HEIGHT 400
+#define PLUG_HEIGHT 540
 #define PLUG_FPS 60
 #define PLUG_SHARED_RESOURCES 0
 #define PLUG_HOST_RESIZE 0
@@ -43,7 +43,7 @@
 
 #define AAX_TYPE_IDS 'ITP1'
 #define AAX_TYPE_IDS_AUDIOSUITE 'ITA1'
-#define AAX_PLUG_MFR_STR "NAMP"
+#define AAX_PLUG_MFR_STR "vplsdev"
 #define AAX_PLUG_NAME_STR "NAMParametric\nIPEF"
 #define AAX_PLUG_CATEGORY_STR "Effect"
 #define AAX_DOES_AUDIOSUITE 1

@@ -48,10 +48,15 @@ enum EParams
   kInputCalibrationLevel,
   kOutputMode,
   kSlim,
+  // Parametric (.namp) model knobs, normalized 0..1. Fixed pool: hosts need a static
+  // parameter list, so unused slots are hidden in the UI.
+  kModelKnob0,
+  kModelKnobLast = kModelKnob0 + 11,
   kNumParams
 };
 
 const int numKnobs = 6;
+const int kMaxModelKnobs = kModelKnobLast - kModelKnob0 + 1;
 
 enum ECtrlTags
 {
@@ -66,6 +71,13 @@ enum ECtrlTags
   kCtrlTagSlimmableIcon,
   kCtrlTagSlimOverlayBackdrop,
   kCtrlTagSlimKnob,
+  kCtrlTagModelKnobsHint,
+  kCtrlTagModelKnob0,
+  kCtrlTagModelKnobLast = kCtrlTagModelKnob0 + 11,
+  kCtrlTagModelSwitch0,
+  kCtrlTagModelSwitchLast = kCtrlTagModelSwitch0 + 11,
+  kCtrlTagModelLabel0,
+  kCtrlTagModelLabelLast = kCtrlTagModelLabel0 + 11,
   kNumCtrlTags
 };
 
@@ -110,7 +122,13 @@ private:
   void _InitToneStack();
   // Loads a NAM model and stores it to mStagedModel.
   // Returns an empty string on success, or an error message on failure.
-  std::string _StageModel(const WDL_String& dspFile);
+  // applyFileDefaults: a user's load (main thread): set the model's controls to the file's defaults.
+  // Otherwise (a restored session, possibly on a host thread) they keep their current values.
+  std::string _StageModel(const WDL_String& dspFile, bool applyFileDefaults = false);
+  // .namp files: wraps the loaded network so the file's controls drive it (see ParametricNAM.h).
+  // Plain .nam models are returned unchanged. Throws with a user-facing message on bad files.
+  std::unique_ptr<nam::DSP> _WrapParametricModel(std::unique_ptr<nam::DSP> model, const std::filesystem::path& path,
+                                                 bool applyFileDefaults);
   // Loads a WAV or NAM cab and stores it to mStagedCab.
   // Returns an empty string on success, or an error message on failure.
   std::string _StageCab(const WDL_String& cabPath);
@@ -189,6 +207,11 @@ private:
   Cabinet mStagedCab;
   bool mShouldRemoveModel = false;
   bool mShouldRemoveCab = false;
+  // What _ApplyDSPStaging() replaced, waiting to be freed off the audio thread by _FreeRetiredDSP().
+  // While a slot is full, the audio thread leaves the next change staged.
+  std::unique_ptr<ResamplingNAM> mRetiredModel;
+  Cabinet mRetiredCab;
+  void _FreeRetiredDSP();
 
   std::atomic<bool> mDSPGainsAndTimingDirty{true};
   std::atomic<bool> mToneStackDirty{true};
@@ -213,4 +236,19 @@ private:
 
   NAMSender<1> mInputSender; // Mono input
   NAMSender<2> mOutputSender; // Stereo output
+
+  // Controls of the most recently loaded .namp (main thread; empty for plain .nam models). The knob row
+  // shows these as soon as a model is loaded, even before audio runs (e.g. while the host bypasses the plugin).
+  std::vector<ParametricKnob> mModelControls;
+  // Set by _StageModel() (any thread) under mDSPStagingMutex; taken over on the main thread.
+  std::vector<ParametricKnob> mStagedModelControls;
+  bool mModelControlsStaged = false;
+  void _ApplyStagedModelControls(); // main thread: mStagedModelControls -> mModelControls, params, UI
+  void _SetModelKnobsToDefaults(const std::vector<ParametricKnob>& controls); // main thread
+  // Model knob values for the audio thread, kept by OnParamChange() (normalized 0..1)
+  std::array<std::atomic<double>, kMaxModelKnobs> mModelKnobValues;
+  void _UpdateModelParamInfo(); // host-visible names, display text and defaults of the model controls
+  // Parametric model knobs (UI thread): show one knob per model input, labeled from the file.
+  void _UpdateModelKnobsUI();
+  iplug::igraphics::IRECT mModelKnobsArea;
 };

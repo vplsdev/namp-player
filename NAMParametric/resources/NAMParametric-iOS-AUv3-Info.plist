@@ -36,7 +36,7 @@
 					<key>manufacturer</key>
 					<string>Nmpz</string>
 					<key>name</key>
-					<string>NAMP: NAMParametric</string>
+					<string>vplsdev: NAMParametric</string>
 					<key>sandboxSafe</key>
 					<true/>
 					<key>subtype</key>

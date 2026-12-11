@@ -1,10 +1,10 @@
 [Setup]
 AppName=NAMParametric
-AppContact=neuralampmodeler@gmail.com
-AppCopyright=Copyright (C) 2022 Steven Atkinson
-AppPublisher=Steven Atkinson
-AppPublisherURL=https://www.neuralampmodeler.com/
-AppSupportURL=https://www.neuralampmodeler.com/
+AppContact=https://github.com/vplsdev/namp-player/issues
+AppCopyright=Copyright (C) 2022 Steven Atkinson, 2026 vplsdev
+AppPublisher=vplsdev
+AppPublisherURL=https://github.com/vplsdev/namp-player
+AppSupportURL=https://github.com/vplsdev/namp-player/issues
 AppVersion=0.8.2
 VersionInfoVersion=0.8.2
 DefaultDirName={pf}\NAMParametric

@@ -21,6 +21,7 @@ using iplug::DEFAULT_BLOCK_SIZE;
 #include "../AudioDSPTools/dsp/ResamplingContainer/ResamplingContainer.h"
 #include "../NeuralAmpModelerCore/NAM/dsp.h"
 #include "../NeuralAmpModelerCore/NAM/slimmable.h"
+#include "ParametricNAM.h"
 
 // Get the sample rate of a NAM model.
 // Sometimes, the model doesn't know its own sample rate; this wrapper guesses 48k based on the way that most
@@ -126,6 +127,8 @@ public:
   double GetEncapsulatedSampleRate() const { return GetNAMSampleRate(mEncapsulated); };
 
   nam::SlimmableModel* GetSlimmableModel() { return dynamic_cast<nam::SlimmableModel*>(mEncapsulated.get()); }
+  // Non-null when the encapsulated model is a parametric (.namp) model.
+  ParametricModelBase* GetParametricModel() { return dynamic_cast<ParametricModelBase*>(mEncapsulated.get()); }
   const nam::SlimmableModel* GetSlimmableModel() const
   {
     return dynamic_cast<const nam::SlimmableModel*>(mEncapsulated.get());
